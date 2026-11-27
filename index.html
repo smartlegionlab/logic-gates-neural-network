@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Boolean-Logic Neural Network</title>
+    <meta name="description" content="Interactive Boolean-Logic Neural Network. A from-scratch MLP (2 → 3 → 1) in pure JavaScript that learns XOR, AND, OR, NAND and XNOR live in your browser.">
+    <link rel="stylesheet" href="css/logic-gates-neural-network.css">
+</head>
+<body>
+<header class="site-head">
+    <h1 class="site-title">Boolean-Logic <span class="hi">Neural Network</span></h1>
+    <p class="site-sub">Interactive machine learning. A from-scratch MLP (2 -&gt; 3 -&gt; 1) in pure JavaScript
+        that learns XOR, AND, OR, NAND and XNOR live in your browser.</p>
+    <div class="head-btns">
+        <a href="https://github.com/smartlegionlab/logic-gates-neural-network" target="_blank" rel="noopener">Repo</a>
+        <a href="https://smartlegionlab.github.io/interactive.html" target="_blank" rel="noopener">Projects</a>
+        <button type="button" onclick="openModal('helpModal')">? Help</button>
+        <button type="button" onclick="openModal('aboutModal')">About</button>
+    </div>
+</header>
+<div class="workspace">
+    <div class="panel">
+        <h3>1. Logic &amp; Play</h3>
+        <div class="logic-btns" id="logicBtns"></div>
+        <table id="truthTable"></table>
+        <div class="play">
+            <div class="bit-row">
+                <span class="lbl">input a</span>
+                <div class="switch" id="swA">
+                    <button type="button" class="off" onclick="setBit('a',0)">0</button>
+                    <button type="button" class="on" onclick="setBit('a',1)">1</button>
+                </div>
+            </div>
+            <div class="bit-row">
+                <span class="lbl">input b</span>
+                <div class="switch" id="swB">
+                    <button type="button" class="off" onclick="setBit('b',0)">0</button>
+                    <button type="button" class="on" onclick="setBit('b',1)">1</button>
+                </div>
+            </div>
+            <div class="btn-group">
+                <button type="button" class="btn-info" onclick="randomTest()">Random</button>
+                <button type="button" class="btn-info" onclick="testAll()">Test all</button>
+            </div>
+        </div>
+        <div class="toast" id="toast"></div>
+        <div class="prediction idle" id="predText">Toggle a / b to test the brain</div>
+        <div class="confbar"><span id="confFill"></span></div>
+        <div class="score" id="scoreText">correct: <b>-</b></div>
+        <div class="hint">flip <b>a</b> and <b>b</b>, or click the input neurons in block 2</div>
+    </div>
+    <div class="panel">
+        <h3>2. Network Brain (2 → 3 → 1)</h3>
+        <div class="canvas-area">
+            <canvas id="netCanvas" width="640" height="400"></canvas>
+        </div>
+        <div class="btn-group">
+            <button type="button" class="btn-primary" id="trainBtn" onclick="toggleTrain()">Start Training</button>
+            <button type="button" class="btn-green" onclick="trainEpochs(3000)">Fast Learn → 100%</button>
+            <button type="button" class="btn-red" onclick="resetNetwork()">Reset</button>
+        </div>
+        <div class="btn-group">
+            <span class="model-lbl">learning rate</span>
+            <button type="button" class="lr-btn" data-lr="0.6" onclick="setLR(0.6,this)">Med</button>
+            <button type="button" class="lr-btn" data-lr="1.0" onclick="setLR(1.0,this)">Fast</button>
+            <button type="button" class="lr-btn active" data-lr="0.3" onclick="setLR(0.3,this)">Precise</button>
+        </div>
+        <div class="btn-group">
+            <span class="model-lbl">optimizer</span>
+            <button type="button" class="opt-btn" data-opt="adam" onclick="setOpt('adam',this)">Adam</button>
+            <button type="button" class="opt-btn active" data-opt="sgd" onclick="setOpt('sgd',this)">SGD</button>
+        </div>
+        <div class="btn-group">
+            <span class="model-lbl">model</span>
+            <button type="button" class="btn-info" onclick="exportModel()">Export</button>
+            <button type="button" class="btn-info" onclick="importModel()">Import</button>
+            <input type="file" id="modelFile" accept="application/json" style="display:none" onchange="onImportFile(event)">
+        </div>
+        <div class="stats" id="trainStats">Epoch: 0 | Loss: -</div>
+        <div class="hint">click the <b>a</b> / <b>b</b> neurons to flip them</div>
+    </div>
+    <div class="panel">
+        <h3>3. Learning Curve &amp; Space</h3>
+        <div class="canvas-area">
+            <canvas id="lossCanvas" width="300" height="210"></canvas>
+        </div>
+        <div class="canvas-area">
+            <canvas id="mapCanvas" width="300" height="210"></canvas>
+        </div>
+        <div class="legend"><span>0 / false</span><span>decision map</span><span>1 / true</span></div>
+        <div class="stats" id="lossStats">Current: - | Best: -</div>
+        <div class="hint">blue = false red = true dots = the 4 training points</div>
+    </div>
+</div>
+<div class="modal-overlay" id="helpModal">
+    <div class="modal">
+        <button type="button" class="modal-close" onclick="closeModal(this)">&#10005;</button>
+        <h3>How to Use</h3>
+        <ol>
+            <li>Pick a logic function: <b class="accent">XOR, AND, OR, NAND, XNOR</b> - switching resets the network, so you train it again from zero.</li>
+            <li><b class="accent">Play:</b> flip <b>a</b> / <b>b</b> - the answer is green when right, red when wrong, with a confidence bar.</li>
+            <li><b class="accent">Random / Test all</b> run quick checks; results flash in the toast.</li>
+            <li>Press <b class="accent">Start Training</b> or <b class="accent">Fast Learn → 100%</b>. Training <b class="accent">auto-stops at 4/4 correct</b> and the weights freeze.</li>
+            <li>Adjust <b class="accent">learning rate</b> (Precise by default) and pick the <b class="accent">optimizer</b> (SGD by default, Adam also available).</li>
+            <li><b class="accent">Export</b> saves the trained brain as JSON; <b class="accent">Import</b> loads one back.</li>
+        </ol>
+        <p><b>Why XOR is special:</b> a single-layer perceptron cannot learn XOR - the hidden layer bends the space; watch the decision map reshape as it learns.</p>
+    </div>
+</div>
+<div class="modal-overlay" id="aboutModal">
+    <div class="modal">
+        <button type="button" class="modal-close" onclick="closeModal(this)">&#10005;</button>
+        <h3>About</h3>
+        <div class="ab-head">
+            <div class="ab-name">Boolean-Logic Neural Network</div>
+            <div class="ab-ver">version 1.0.0</div>
+        </div>
+        <p><b>Boolean-Logic Neural Network</b> is a real multilayer perceptron (MLP) written from scratch in pure JavaScript, learning classic Boolean logic with full live visualization.</p>
+        <p><b>Architecture:</b> 2 inputs → 3 sigmoid hidden neurons → 1 sigmoid output (&gt; 0.5 = true). Trained by <b>stochastic mini-batch optimization</b> - <b>SGD with momentum (0.9)</b> (default) or <b>Adam</b>. Training <b>auto-stops at 4/4 correct</b>.</p>
+        <p><b>Decision map:</b> every pixel feeds continuous (a, b) through the brain and colors it by output - blue = false, red = true.</p>
+        <div class="ab-meta">
+            <div><b>Author:</b> Alexander Suvorov</div>
+            <div><b>License:</b> BSD 3-Clause</div>
+            <div><b>Repository:</b> <a href="https://github.com/smartlegionlab/logic-gates-neural-network" target="_blank" rel="noopener">github.com/smartlegionlab/logic-gates-neural-network</a></div>
+        </div>
+    </div>
+</div>
+<footer class="site-foot">
+    <p>&#169; 2026 <a href="https://github.com/smartlegionlab" target="_blank" rel="noopener">Smart Legion Lab</a> |
+        <a href="https://github.com/smartlegionlab/logic-gates-neural-network" target="_blank" rel="noopener">Repository</a> |
+        <a href="https://smartlegionlab.github.io/interactive/logic-gates-neural-network.html" target="_blank" rel="noopener">Site</a></p>
+</footer>
+<script src="js/logic-gates-neural-network.js"></script>
+</body>
+</html>
